@@ -124,7 +124,45 @@ function render(){
  $('prevBtn').disabled=index===0;$('nextBtn').disabled=false;setProgress();startTimer();
 }
 $('prevBtn').onclick=()=>{if(index>0){if(questions[index].n===25||questions[index].n===26||questions[index].n===27||questions[index].n===28||questions[index].n===29||questions[index].n===30){const i24=questions.findIndex(q=>q.n===24);if(index===i24+1){index=questions.findIndex(q=>q.n===23)}else index--;}else index--;render()}};$('nextBtn').onclick=advance;
-$('audioBtn').onclick=()=>{const q=qNow();if(!q.script)return;if(!('speechSynthesis'in window)){alert('Browser ini tidak mendukung text-to-speech.');return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(q.script);u.lang='zh-CN';u.rate=.86;let count=0;u.onend=()=>{count++;if(count<2){let v=new SpeechSynthesisUtterance(q.script);v.lang='zh-CN';v.rate=.86;speechSynthesis.speak(v)}};speechSynthesis.speak(u)};
+// Safari/iOS: pilih voice Mandarin bila tersedia, dan buat utterance baru tiap pengulangan.
+ let ttsRunId=0;
+ function getChineseVoice(){
+   const voices=window.speechSynthesis.getVoices()||[];
+   return voices.find(v=>/^zh[-_](CN|Hans)/i.test(v.lang))||voices.find(v=>/^zh/i.test(v.lang))||null;
+ }
+ function speakChinese(text,runId,repeatNo){
+   if(runId!==ttsRunId)return;
+   const synth=window.speechSynthesis;
+   const utterance=new SpeechSynthesisUtterance(text);
+   utterance.lang='zh-CN';utterance.rate=.86;
+   const voice=getChineseVoice();if(voice)utterance.voice=voice;
+   utterance.onend=()=>{
+     if(runId!==ttsRunId)return;
+     if(repeatNo<1)setTimeout(()=>speakChinese(text,runId,repeatNo+1),180);
+     else $('audioBtn').textContent='🔊 Putar audio (2×)';
+   };
+   utterance.onerror=(event)=>{
+     if(runId!==ttsRunId)return;
+     $('audioBtn').textContent='🔊 Putar audio (2×)';
+     if(event.error!=='canceled'&&event.error!=='interrupted'){
+       console.warn('TTS error:',event.error);
+       alert('Audio tidak dapat diputar. Coba tekan tombol audio lagi atau aktifkan suara Mandarin (中文) pada pengaturan perangkat.');
+     }
+   };
+   synth.speak(utterance);
+ }
+ if('speechSynthesis'in window)window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+ $('audioBtn').onclick=()=>{
+   const q=qNow();if(!q.script)return;
+   if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){
+     alert('Browser ini tidak mendukung text-to-speech.');return;
+   }
+   const synth=window.speechSynthesis;ttsRunId++;const runId=ttsRunId;
+   synth.cancel();if(typeof synth.resume==='function')synth.resume();
+   $('audioBtn').textContent='⏳ Memutar audio…';
+   // speak tetap dipanggil langsung pada event klik, sesuai batas user-gesture Safari.
+   speakChinese(q.script,runId,0);
+ };
 function norm(s){return(s||'').toLowerCase().replace(/[，。！？；：、,.!?;:\s（）()“”"'‘’]/g,'')}
 function correct(q){if(q.n<=24)return q.user===q.ans;if(q.kind==='char')return norm(q.user)===norm(q.ans);if(q.kind==='sentence')return norm(q.user)===norm(q.ans);return false}
 function submit(){stopTimer();submitted=true;let score=questions.filter(correct).length,percent=Math.round(score/30*100);unlocked=percent>=90;$('keyTab').disabled=!unlocked;let wrong=questions.filter(q=>!correct(q));$('resultContent').innerHTML=`<div class="score">${score}/30 · ${percent}%</div><p>${unlocked?'🎉 Target tercapai! Kunci jawaban dan pembahasan sudah terbuka.':'⚠️ Nilai belum mencapai target 80%. Minimal 27 jawaban benar dari 30 soal.'}</p><div class="progress"><span style="width:${percent}%"></span></div><p>Jawaban perlu diperiksa: ${wrong.length} soal.</p>`;$('resultContent').className=unlocked?'notice success':'notice';if(unlocked){$('keyTab').textContent='🔓 Kunci';buildKey()}tab('results')}
