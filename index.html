@@ -19,7 +19,7 @@ textarea,input{width:100%;border:1px solid #cfd4dc;border-radius:10px;padding:13
 
 /* SimSun standard for all Chinese text */
 :lang(zh), .hanzi, #questionTitle, #questionBody, .option, .keyrow {font-family: SimSun, "宋体", "Songti SC", serif;}
-.study-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;align-items:start}
+.progress-wrap{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:14px}.question-nav{display:flex;flex-direction:column;gap:12px}.qnav-group{border:1px solid var(--line);border-radius:12px;padding:9px;background:#fff}.qnav-title{font-size:12px;font-weight:800;color:var(--muted);margin:0 0 7px}.qnav-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.qnav-btn{border:1px solid var(--line);background:#f8f9fb;border-radius:7px;padding:7px 2px;cursor:pointer;font-weight:700}.qnav-btn.current{background:#252a31;color:#fff;border-color:#252a31}.qnav-btn.answered{border-color:#299765;background:#eaf7ef}.qnav-btn:disabled{opacity:.5}.study-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;align-items:start}
 .side-tabs{display:flex;flex-direction:column;gap:9px;position:sticky;top:12px}
 .side-tabs .tab{width:100%;text-align:left;padding:14px 12px;border-radius:12px}
 .side-tabs .tab.active{background:#252a31;color:white}
@@ -27,13 +27,13 @@ textarea,input{width:100%;border:1px solid #cfd4dc;border-radius:10px;padding:13
 .timerline{display:flex;align-items:center;gap:12px;margin:0 0 16px}
 .timerbar{height:8px;background:#eceef2;border-radius:99px;overflow:hidden;flex:1}.timerbar span{display:block;height:100%;width:100%;background:#c94336;transition:width 1s linear}
 .timertext{font-weight:800;min-width:82px;text-align:right;color:#9d2c22}
-@media(max-width:650px){.study-layout{grid-template-columns:1fr}.side-tabs{position:static;flex-direction:row}.side-tabs .tab{flex:1;text-align:center;padding:10px 5px}}
+@media(max-width:650px){.study-layout{grid-template-columns:1fr}.side-tabs{position:static;flex-direction:row;flex-wrap:wrap}.side-tabs .tab{flex:1;text-align:center;padding:10px 5px}.question-nav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.qnav-group{min-width:0}.qnav-list{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style></head><body>
 <header><div class="wrap"><h1>NEW HSK3 · UNIT 1</h1><p>我们去机场接你们 · Latihan interaktif by <b>lcnpalembang</b></p></div></header>
 <main class="wrap">
-<div class="target"><b>🎯 Target pembelajaran: minimal 80%</b><div>Jawab 30 soal dari 听力 (Menyimak), 阅读 (Membaca), dan 书写 (Menulis). Tab kunci jawaban dan pembahasan hanya terbuka jika nilai mencapai 80% (minimal 27/30).</div><div class="progress"><span id="progress"></span></div><div class="small" id="progressText">0 dari 30 soal dijawab</div></div>
-<div class="study-layout"><nav class="side-tabs" id="tabs">
-<button class="tab active" data-tab="listen">🎧 听力</button><button class="tab" data-tab="reading" disabled>📖 阅读</button><button class="tab" data-tab="writing" disabled>✍️ 书写</button><button class="tab" data-tab="results">📊 Hasil</button><button class="tab" id="keyTab" data-tab="key" disabled>🔐 Kunci</button>
+<div class="progress-wrap"><div class="progress"><span id="progress"></span></div><div class="small" id="progressText">0 dari 30 soal dijawab</div></div>
+ <div class="study-layout"><nav class="side-tabs" id="tabs">
+<button class="tab active" data-tab="listen">🎧 听力</button><button class="tab" data-tab="reading" disabled>📖 阅读</button><button class="tab" data-tab="writing" disabled>✍️ 书写</button><button class="tab" data-tab="results">📊 Hasil</button><button class="tab" id="keyTab" data-tab="key" disabled>🔐 Kunci</button><div id="questionNav" class="question-nav"></div>
 </nav><div><section id="quiz" class="panel"><div class="kicker" id="sectionName">听力 · Menyimak</div><div class="timerline"><div class="timerbar"><span id="timerBar"></span></div><div class="timertext" id="timerText">60 detik</div></div><div class="qhead"><h2 id="questionTitle">Memuat soal…</h2><span class="pill" id="numberPill">Soal 1/30</span></div><div id="questionBody"></div><div class="controls"><button class="btn secondary" id="prevBtn">← Sebelumnya</button><button class="btn secondary" id="audioBtn">🔊 Putar audio (2×)</button><button class="btn primary" id="nextBtn">Berikutnya →</button></div><div class="hint" id="autoHint">Pilih jawaban untuk lanjut otomatis ke soal berikutnya.</div></section>
 <section id="results" class="panel hidden"><div class="kicker">Hasil akhir</div><h2>Periksa jawabanmu</h2><p>Tekan Submit untuk memeriksa seluruh jawaban 听力、阅读 dan 书写 sekaligus.</p><div id="resultContent"></div><div class="controls"><button class="btn primary" id="submitBtn">Submit semua jawaban</button><button class="btn secondary" id="backQuiz">Kembali ke kuis</button></div></section>
 <section id="key" class="panel hidden"><div class="kicker">答案与解析 · Kunci & Pembahasan</div><h2>Kunci jawaban, pinyin, dan arti Bahasa Indonesia</h2><p class="small">Bagian ini hanya terbuka jika nilai minimal 80%.</p><div id="keyContent"></div></section></div></div>
@@ -64,21 +64,42 @@ let index=0,submitted=false,unlocked=false,seconds=60,timer=null,activeSection='
 const $=id=>document.getElementById(id);
 const sectionOf=q=>q.n<=10?'listen':q.n<=24?'reading':'writing';
 function tab(name){
- if(name==='reading'&& activeSection!=='reading')return;
- if(name==='writing'&& activeSection!=='writing')return;
- if(name==='listen'&& activeSection!=='listen')return;
  if(name==='key'&&!unlocked)return;
- if(['listen','reading','writing'].includes(name)){activeSection=name;let found=questions.findIndex(q=>sectionOf(q)===name && !q.completed);index=found>=0?found:questions.findIndex(q=>sectionOf(q)===name);$('quiz').classList.remove('hidden');$('results').classList.add('hidden');$('key').classList.add('hidden');}
- else { $('quiz').classList.add('hidden');$('results').classList.toggle('hidden',name!=='results');$('key').classList.toggle('hidden',name!=='key'); }
- document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));render();
+ if(['listen','reading','writing'].includes(name)){
+   activeSection=name;
+   let found=questions.findIndex(q=>sectionOf(q)===name && !q.completed);
+   index=found>=0?found:questions.findIndex(q=>sectionOf(q)===name);
+   $('quiz').classList.remove('hidden');$('results').classList.add('hidden');$('key').classList.add('hidden');
+ } else { $('quiz').classList.add('hidden');$('results').classList.toggle('hidden',name!=='results');$('key').classList.toggle('hidden',name!=='key'); }
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+ stopTimer();render();
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
 function qNow(){return questions[index]}
-function setProgress(){let n=questions.filter(q=>q.user!==null&&q.user!=='').length;$('progress').style.width=(n/30*100)+'%';$('progressText').textContent=`${n} dari 30 soal dijawab`;}
+function setProgress(){let n=questions.filter(q=>q.user!==null&&q.user!=='').length;$('progress').style.width=(n/30*100)+'%';$('progressText').textContent=`${n} dari 30 soal dijawab`;if(typeof updateQuestionNav==='function')updateQuestionNav();}
 function stopTimer(){if(timer)clearInterval(timer);timer=null}
 function startTimer(){stopTimer();seconds=60;updateTimer();timer=setInterval(()=>{seconds--;updateTimer();if(seconds<=0){qNow().completed=true;stopTimer();advance()}},1000)}
 function updateTimer(){$('timerText').textContent=seconds+' detik';$('timerBar').style.width=(seconds/60*100)+'%'}
-function syncTabs(){const phase=activeSection;const tL=document.querySelector('.tab[data-tab="listen"]'),tR=document.querySelector('.tab[data-tab="reading"]'),tW=document.querySelector('.tab[data-tab="writing"]');tL.disabled=phase!=='listen';tR.disabled=phase!=='reading';tW.disabled=phase!=='writing';}
+function syncTabs(){['listen','reading','writing'].forEach(n=>{const el=document.querySelector('.tab[data-tab="'+n+'"]');if(el)el.disabled=false;});}
+function buildQuestionNav(){
+ const host=$('questionNav');host.innerHTML='';
+ const groups=[['listen','🎧 听力',1,10],['reading','📖 阅读',11,24],['writing','✍️ 书写',25,30]];
+ groups.forEach(([section,label,min,max])=>{
+  const group=document.createElement('div');group.className='qnav-group';
+  const heading=document.createElement('div');heading.className='qnav-title';heading.textContent=label;group.appendChild(heading);
+  const list=document.createElement('div');list.className='qnav-list';
+  for(let n=min;n<=max;n++){
+   const btn=document.createElement('button');btn.type='button';btn.className='qnav-btn';btn.textContent=n;
+   btn.dataset.question=n;btn.title='Buka soal nomor '+n;
+   btn.onclick=()=>{const target=questions.findIndex(q=>q.n===n);if(target>=0){stopTimer();index=target;activeSection=section;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===section));$('quiz').classList.remove('hidden');$('results').classList.add('hidden');$('key').classList.add('hidden');render();}};
+   list.appendChild(btn);
+  }
+  group.appendChild(list);host.appendChild(group);
+ });
+}
+function updateQuestionNav(){
+ document.querySelectorAll('.qnav-btn').forEach(btn=>{const n=Number(btn.dataset.question),q=questions.find(x=>x.n===n);btn.classList.toggle('current',q===qNow()||(n===24&&qNow()?.n===23));btn.classList.toggle('answered',!!(q&&q.user!==null&&q.user!==''));});
+}
 function advance(){if(index<questions.length-1){const old=sectionOf(questions[index]);if(questions[index].n===23){index+=2;}else{index++;}if(index>=questions.length){tab('results');return;}const next=sectionOf(questions[index]);if(old!==next){activeSection=next;syncTabs();}render()}else tab('results')}
 function render(){
  const q=qNow(); if(!q)return;activeSection=sectionOf(q);
@@ -92,7 +113,7 @@ function render(){
    const passage=document.createElement('div');passage.className='pair-passage';passage.style='font-size:18px;line-height:1.9;padding:14px 16px;background:#f8fafc;border:1px solid #dbe2ea;border-radius:12px;margin-bottom:16px';passage.innerHTML='<b>阅读短文：</b><br>'+q.q;$('questionBody').appendChild(passage);
    const ask=document.createElement('div');ask.style='font-size:18px;font-weight:750;margin:12px 0';ask.textContent=q.n+'. '+q.ask;$('questionBody').appendChild(ask);
    const div=document.createElement('div');div.className='options';q.opts.forEach(o=>{const b=document.createElement('button');b.className='option'+(q.user===o[0]?' selected':'');b.innerHTML='<b>'+o[0]+'.</b> '+o[1];b.onclick=()=>{if(submitted)return;q.user=o[0];q.completed=true;setProgress();render();setTimeout(advance,250)};div.appendChild(b)});$('questionBody').appendChild(div);
-   $('autoHint').textContent='Baca teks, lalu pilih jawaban yang paling sesuai.';$('prevBtn').disabled=index===0;$('nextBtn').disabled=false;setProgress();startTimer();return;
+   $('autoHint').textContent='Baca teks, lalu pilih jawaban yang paling sesuai.';$('prevBtn').disabled=index===0;$('nextBtn').disabled=false;setProgress();updateQuestionNav();startTimer();return;
  }
  if(q.n===23){
    const q24=questions.find(x=>x.n===24);
@@ -100,7 +121,7 @@ function render(){
    [q,q24].forEach((item,idx)=>{const card=document.createElement('div');card.className='pair-question';card.style='padding:14px;margin:12px 0;border:1px solid #e1e5eb;border-radius:12px';const heading=document.createElement('div');heading.style='font-weight:700;font-size:17px;margin-bottom:10px';heading.textContent=(idx===0?'23. ':'24. ')+item.ask;card.appendChild(heading);const opts=document.createElement('div');opts.className='options';item.opts.forEach(o=>{const b=document.createElement('button');b.className='option'+(item.user===o[0]?' selected':'');b.innerHTML='<b>'+o[0]+'.</b> '+o[1];b.onclick=()=>{if(submitted)return;item.user=o[0];item.completed=true;setProgress();renderPairSelections()};opts.appendChild(b)});card.appendChild(opts);$('questionBody').appendChild(card)});
    function renderPairSelections(){document.querySelectorAll('.pair-question').forEach((card,idx)=>{const item=idx===0?q:q24;card.querySelectorAll('.option').forEach((b,j)=>{b.classList.toggle('selected',item.user===item.opts[j][0])})});}
    $('autoHint').textContent='Jawab kedua pertanyaan 23 dan 24 pada layar yang sama, lalu tekan Berikutnya.';
-   $('prevBtn').disabled=index===0;$('nextBtn').disabled=false;setProgress();startTimer();return;
+   $('prevBtn').disabled=index===0;$('nextBtn').disabled=false;setProgress();updateQuestionNav();startTimer();return;
  }
  document.querySelector('.tab[data-tab="reading"]').disabled=activeSection!=='reading';
  document.querySelector('.tab[data-tab="writing"]').disabled=activeSection!=='writing';
@@ -121,64 +142,66 @@ function render(){
    if(q.n>=28&&q.n<=30){let im=document.createElement('img');im.src=WRITING_IMAGES[String(q.n)];im.alt='Gambar asli soal '+q.n+' dari workbook';im.style='display:block;width:100%;max-width:520px;max-height:460px;height:auto;object-fit:contain;object-position:center;margin:16px auto;border-radius:10px;border:1px solid #d5d9df;background:#fff;padding:6px' ;$('questionBody').appendChild(im)}
    let ta=document.createElement('textarea');ta.placeholder='请写出完整的中文句子…';ta.value=q.user||'';ta.oninput=()=>{q.user=ta.value.trim();q.completed=q.user!=='';setProgress()};$('questionBody').appendChild(ta);$('autoHint').textContent='Tulis kalimat Mandarin sesuai kata/gambar. Waktu habis, lanjut otomatis.';
  }
- $('prevBtn').disabled=index===0;$('nextBtn').disabled=false;setProgress();startTimer();
+ $('prevBtn').disabled=index===0;$('nextBtn').disabled=false;setProgress();updateQuestionNav();startTimer();
 }
 $('prevBtn').onclick=()=>{if(index>0){if(questions[index].n===25||questions[index].n===26||questions[index].n===27||questions[index].n===28||questions[index].n===29||questions[index].n===30){const i24=questions.findIndex(q=>q.n===24);if(index===i24+1){index=questions.findIndex(q=>q.n===23)}else index--;}else index--;render()}};$('nextBtn').onclick=advance;
-// TTS Safari/iOS: gunakan audio MP3 Mandarin sebagai jalur utama.
-// Ini menghindari ketergantungan pada voice Mandarin bawaan perangkat Apple.
-let ttsRunId=0;
-let ttsAudio=null;
-function getChineseVoice(){
-  const voices=window.speechSynthesis?.getVoices?.()||[];
-  return voices.find(v=>/^zh[-_](CN|Hans)/i.test(v.lang))||voices.find(v=>/^zh/i.test(v.lang))||null;
+// TTS lintas perangkat: gunakan suara sistem terlebih dahulu (Android, iOS, Windows, macOS).
+// Tombol memulai playback langsung dari gesture pengguna agar sesuai kebijakan autoplay mobile.
+let ttsRunId=0, ttsAudio=null;
+function availableChineseVoice(){
+ const voices=window.speechSynthesis?.getVoices?.()||[];
+ return voices.find(v=>/^zh[-_](CN|Hans)/i.test(v.lang))||
+        voices.find(v=>/^zh/i.test(v.lang))||null;
 }
-function nativeSpeakFallback(text,runId){
-  if(runId!==ttsRunId)return;
-  if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
-    $('audioBtn').textContent='🔊 Putar audio';
-    alert('Audio online gagal dan TTS perangkat tidak tersedia. Periksa koneksi internet atau gunakan Chrome.');
-    return;
-  }
-  try{
-    const synth=window.speechSynthesis;
-    synth.cancel();
-    const u=new SpeechSynthesisUtterance(text);
-    u.lang='zh-CN';u.rate=.86;
-    const voice=getChineseVoice();if(voice)u.voice=voice;
-    u.onend=()=>{if(runId===ttsRunId)$('audioBtn').textContent='🔊 Putar audio (2×)'};
-    u.onerror=()=>{if(runId===ttsRunId){$('audioBtn').textContent='🔊 Putar audio (2×)';alert('Safari tidak dapat menjalankan suara Mandarin. Coba buka file ini melalui Chrome atau pastikan perangkat memiliki suara Mandarin.')}};
-    synth.speak(u);
-  }catch(e){$('audioBtn').textContent='🔊 Putar audio (2×)';alert('TTS tidak dapat dijalankan pada browser ini.');}
-}
-function playOnlineChinese(text,runId){
-  // Endpoint TTS Mandarin; teks dikirim untuk dibuatkan audio MP3.
+function resetAudioButton(){ $('audioBtn').textContent='🔊 Putar audio (2×)'; }
+function onlineAudioFallback(text,runId){
+ if(runId!==ttsRunId)return;
+ try{
   const url='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q='+encodeURIComponent(text);
-  if(!ttsAudio){ttsAudio=new Audio();ttsAudio.preload='auto';}
-  const audio=ttsAudio;
-  audio.pause();audio.removeAttribute('src');audio.load();
-  audio.onended=null;audio.onerror=null;
-  audio.src=url;
-  audio.onended=()=>{if(runId===ttsRunId)$('audioBtn').textContent='🔊 Putar audio (2×)'};
-  audio.onerror=()=>{if(runId===ttsRunId)nativeSpeakFallback(text,runId)};
-  $('audioBtn').textContent='⏳ Memuat suara Mandarin…';
-  // Dipanggil langsung dari klik tombol agar sesuai kebijakan autoplay Safari.
-  const playPromise=audio.play();
-  if(playPromise&&typeof playPromise.catch==='function'){
-    playPromise.catch(()=>{if(runId===ttsRunId)nativeSpeakFallback(text,runId)});
-  }
+  if(!ttsAudio)ttsAudio=new Audio();
+  const audio=ttsAudio;audio.pause();audio.currentTime=0;audio.src=url;
+  audio.onended=()=>{if(runId===ttsRunId)resetAudioButton()};
+  audio.onerror=()=>{if(runId===ttsRunId){resetAudioButton();alert('Audio tidak dapat dimuat. Pastikan internet aktif atau aktifkan suara Mandarin pada pengaturan perangkat.')}};
+  const p=audio.play();if(p&&p.catch)p.catch(()=>{if(runId===ttsRunId){resetAudioButton();alert('Browser memblokir audio. Tekan tombol Putar audio sekali lagi.')}});
+ }catch(e){resetAudioButton();}
 }
-if('speechSynthesis' in window)window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+function speakNative(text,runId){
+ if(runId!==ttsRunId)return;
+ if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){onlineAudioFallback(text,runId);return;}
+ const synth=window.speechSynthesis;
+ synth.cancel();
+ // Pecah teks panjang agar tidak terpotong pada beberapa browser mobile.
+ const chunks=text.match(/[\\s\\S]{1,180}/g)||[text];
+ let i=0;
+ const speakNext=()=>{
+  if(runId!==ttsRunId)return;
+  if(i>=chunks.length){resetAudioButton();return;}
+  const u=new SpeechSynthesisUtterance(chunks[i++]);
+  u.lang='zh-CN';u.rate=.88;u.pitch=1;
+  const voice=availableChineseVoice();if(voice)u.voice=voice;
+  u.onend=speakNext;
+  u.onerror=()=>{if(runId===ttsRunId){if(i===1)onlineAudioFallback(text,runId);else resetAudioButton();}};
+  synth.speak(u);
+ };
+ // Memanggil speak secara langsung dalam event klik penting untuk iOS Safari.
+ speakNext();
+}
+if('speechSynthesis' in window){
+ window.speechSynthesis.getVoices();
+ window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+}
 $('audioBtn').onclick=()=>{
-  const q=qNow();if(!q.script)return;
-  ttsRunId++;const runId=ttsRunId;
-  if(ttsAudio){ttsAudio.pause();ttsAudio.currentTime=0;}
-  if('speechSynthesis' in window)window.speechSynthesis.cancel();
-  playOnlineChinese(q.script,runId);
+ const q=qNow();if(!q?.script)return;
+ ttsRunId++;const runId=ttsRunId;
+ if(ttsAudio){ttsAudio.pause();ttsAudio.currentTime=0;}
+ if('speechSynthesis' in window)window.speechSynthesis.cancel();
+ $('audioBtn').textContent='⏳ Menyiapkan audio…';
+ speakNative(q.script,runId);
 };
 function norm(s){return(s||'').toLowerCase().replace(/[，。！？；：、,.!?;:\s（）()“”"'‘’]/g,'')}
 function correct(q){if(q.n<=24)return q.user===q.ans;if(q.kind==='char')return norm(q.user)===norm(q.ans);if(q.kind==='sentence')return norm(q.user)===norm(q.ans);return false}
-function submit(){stopTimer();submitted=true;let score=questions.filter(correct).length,percent=Math.round(score/30*100);unlocked=percent>=90;$('keyTab').disabled=!unlocked;let wrong=questions.filter(q=>!correct(q));$('resultContent').innerHTML=`<div class="score">${score}/30 · ${percent}%</div><p>${unlocked?'🎉 Target tercapai! Kunci jawaban dan pembahasan sudah terbuka.':'⚠️ Nilai belum mencapai target 80%. Minimal 27 jawaban benar dari 30 soal.'}</p><div class="progress"><span style="width:${percent}%"></span></div><p>Jawaban perlu diperiksa: ${wrong.length} soal.</p>`;$('resultContent').className=unlocked?'notice success':'notice';if(unlocked){$('keyTab').textContent='🔓 Kunci';buildKey()}tab('results')}
+function submit(){stopTimer();submitted=true;let score=questions.filter(correct).length,percent=Math.round(score/30*100);unlocked=percent>=90;$('keyTab').disabled=!unlocked;let wrong=questions.filter(q=>!correct(q));$('resultContent').innerHTML=`<div class="score">${score}/30 · ${percent}%</div><p>${unlocked?'🎉 Target tercapai! Kunci jawaban dan pembahasan sudah terbuka.':'⚠️ Nilai belum mencapai 90%. Minimal 27 jawaban benar dari 30 soal.'}</p><div class="progress"><span style="width:${percent}%"></span></div><p>Jawaban perlu diperiksa: ${wrong.length} soal.</p>`;$('resultContent').className=unlocked?'notice success':'notice';if(unlocked){$('keyTab').textContent='🔓 Kunci';buildKey()}tab('results')}
 function buildKey(){let c=$('keyContent');c.innerHTML='';questions.forEach(q=>{let ok=correct(q),d=document.createElement('div');d.className='keyrow';d.innerHTML=`<h3>${q.n}. ${ok?'✅ Benar':'❌ Perlu diperbaiki'} — Jawaban: <b>${q.ans}</b></h3><p><b>Soal:</b> ${q.prompt||q.q||q.script||''}</p>${q.script?`<p><b>Naskah audio:</b> ${q.script}</p>`:''}${q.pin||q.pinyin?`<p><b>Pinyin:</b> ${q.pin||q.pinyin}</p>`:''}${q.meaning?`<p><b>Arti Bahasa Indonesia:</b> ${q.meaning}</p>`:''}${q.why?`<p><b>Pembahasan:</b> ${q.why}</p>`:''}${q.user?`<p><b>Jawaban kamu:</b> ${q.user}</p>`:'<p>Belum dijawab.</p>'}`;c.appendChild(d)})}
 $('submitBtn').onclick=submit;$('backQuiz').onclick=()=>tab(activeSection);
-render();
+buildQuestionNav();render();
 </script></body></html>
